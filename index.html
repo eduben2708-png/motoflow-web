@@ -4744,6 +4744,8 @@ async function cargarHistorial() {
 
         let mapaAdmin = null;
         const marcadoresAdmin = new Map();
+        // Pins de los pedidos en curso (pedidos que un cliente solicitó y todavía no terminaron).
+        const marcadoresPedidosAdmin = new Map();
         let ajustarVistaAdmin = true;
         let intervaloMapaAdmin = null;
 
@@ -4798,6 +4800,64 @@ async function cargarHistorial() {
                 const aprobados = repartidores.filter(r => r.estado_aprobacion === 'aprobado' && !r.bloqueado_admin);
                 const conGps = aprobados.filter(r => r.gps_activo && latLngDe(r, 'ubicacion'));
                 const enCurso = pedidos.filter(p => p.repartidor_id && ['asignado', 'en_retiro', 'en_camino'].includes(p.estado));
+
+                // Pins de pedidos en curso. Pendiente, asignado y en retiro: el pin va en el punto de
+                // retiro, para ver qué repartidor queda más cerca. En camino: el retiro ya pasó, así
+                // que el pin va en el punto de entrega.
+                //   🔴 sin repartidor · 🟡 asignado, esperando que acepte · 🔵 en retiro · 🟣 en camino
+                const pedidosEnMapa = pedidos.filter(p => ['pendiente', 'asignado', 'en_retiro', 'en_camino'].includes(p.estado));
+                const nombresRepartidores = new Map(repartidores.map(r => [Number(r.id), r.nombre || `Repartidor #${r.id}`]));
+                const puntosPedidos = [];
+                const idsPedidosVisibles = new Set();
+                let pedidosSinRepartidor = 0;
+
+                pedidosEnMapa.forEach(p => {
+                    const pedidoId = Number(p.id);
+                    const enCamino = p.estado === 'en_camino';
+                    const posicion = latLngDe(p, enCamino ? 'destino' : 'origen');
+                    if (!posicion) return;
+
+                    let color = '#3b82f6';
+                    let estadoTexto = 'En retiro';
+                    if (p.estado === 'pendiente' || !p.repartidor_id) {
+                        color = '#ef4444';
+                        estadoTexto = 'Sin repartidor';
+                        pedidosSinRepartidor++;
+                    } else if (p.estado === 'asignado' && !p.aceptado_en) {
+                        color = '#fbbf24';
+                        estadoTexto = 'Asignado, esperando que acepte';
+                    } else if (enCamino) {
+                        color = '#a855f7';
+                        estadoTexto = 'En camino';
+                    }
+
+                    const quien = p.repartidor_id ? `<br>🛵 ${escaparTextoMapa(nombresRepartidores.get(Number(p.repartidor_id)) || `Repartidor #${p.repartidor_id}`)}` : '';
+                    const popupPedido = `
+                        📦 <strong>Pedido #${pedidoId}</strong><br>
+                        👤 ${escaparTextoMapa(p.cliente_nombre || `Cliente #${p.cliente_id}`)}<br>
+                        📍 ${enCamino ? 'Entrega' : 'Retiro'}: ${escaparTextoMapa((enCamino ? p.destino_direccion : p.origen_direccion) || '—')}<br>
+                        <strong style="color:${color};">${estadoTexto}</strong>${quien}`;
+
+                    idsPedidosVisibles.add(pedidoId);
+                    puntosPedidos.push(posicion);
+                    let pin = marcadoresPedidosAdmin.get(pedidoId);
+                    const icono = iconoEmojiMapa(enCamino ? '🏁' : '📦', color, 36);
+                    if (!pin) {
+                        pin = L.marker(posicion, { icon: icono, zIndexOffset: color === '#ef4444' ? 1000 : 500 }).addTo(mapaAdmin);
+                        pin.bindPopup(popupPedido);
+                        marcadoresPedidosAdmin.set(pedidoId, pin);
+                    } else {
+                        pin.setLatLng(posicion);
+                        pin.setIcon(icono);
+                        pin.setPopupContent(popupPedido);
+                    }
+                });
+                marcadoresPedidosAdmin.forEach((pin, pedidoId) => {
+                    if (!idsPedidosVisibles.has(pedidoId)) {
+                        mapaAdmin.removeLayer(pin);
+                        marcadoresPedidosAdmin.delete(pedidoId);
+                    }
+                });
 
                 const idsVisibles = new Set(conGps.map(r => Number(r.id)));
                 marcadoresAdmin.forEach((marcador, id) => {
@@ -4863,6 +4923,8 @@ async function cargarHistorial() {
                 resumen.innerHTML = `
                     🟢 <strong>${libres}</strong> libres · 🟠 <strong>${ocupados}</strong> con pedido · ⚪ <strong>${sinSenal}</strong> sin señal reciente
                     · Sin GPS activo: <strong>${sinGps}</strong><br>
+                    📦 <strong>${idsPedidosVisibles.size}</strong> pedidos en curso${pedidosSinRepartidor ? ` · 🔴 <strong>${pedidosSinRepartidor}</strong> sin repartidor` : ''}
+                    <span style="color:#94a3b8;">(🔴 sin repartidor · 🟡 esperando aceptar · 🔵 en retiro · 🟣 en camino)</span><br>
                     Actualizado a las ${new Date().toLocaleTimeString('es-PY')}.
                     <button type="button" onclick="verTodosMapaAdmin()" style="width:auto; margin:6px 0 0 8px; padding:4px 10px; font-size:12px;">🎯 Ver todos</button>`;
 
@@ -4870,8 +4932,8 @@ async function cargarHistorial() {
                     ? filas.join('')
                     : '<div class="no-data">Ningún repartidor tiene el GPS activo en este momento.</div>';
 
-                if (ajustarVistaAdmin && conGps.length > 0) {
-                    const puntos = conGps.map(r => latLngDe(r, 'ubicacion'));
+                if (ajustarVistaAdmin && (conGps.length > 0 || puntosPedidos.length > 0)) {
+                    const puntos = [...conGps.map(r => latLngDe(r, 'ubicacion')), ...puntosPedidos];
                     if (puntos.length === 1) mapaAdmin.setView(puntos[0], 15);
                     else mapaAdmin.fitBounds(puntos, { padding: [50, 50], maxZoom: 16 });
                     ajustarVistaAdmin = false;
