@@ -348,7 +348,7 @@
                                 ✅ Punto de RETIRO marcado
                             </div>
                             <div class="form-group" style="margin-top: 12px;">
-                                <label class="label" id="labelReferenciaRetiro" for="referenciaRetiro">¿Dónde retiramos?</label>
+                                <label class="label" id="labelReferenciaRetiro" for="referenciaRetiro">¿De dónde retiramos? / Vendedor</label>
                                 <input id="referenciaRetiro" type="text" maxlength="255"
                                     placeholder="Ej.: Tienda de Candy, Av. San Blas y Monseñor Rodríguez">
                             </div>
@@ -4300,7 +4300,7 @@ async function cargarHistorial() {
 
         function labelReferenciaDe(rol) {
             const tipo = tipoServicioActual();
-            if (rol === 'retiro') return tipo === 'encargo' ? '¿En qué local compramos?' : '¿De dónde retiramos?';
+            if (rol === 'retiro') return tipo === 'encargo' ? '¿En qué local compramos?' : '¿De dónde retiramos? / Vendedor';
             return '¿A quién le entregamos?';
         }
 
