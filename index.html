@@ -36,6 +36,18 @@
         .ruta-gps-btn { flex:none; width:auto; margin:0; padding:6px 12px; font-size:12px; font-weight:700; background:var(--color-info); border-radius:var(--radius-pill); }
 
         .ruta-card { padding:14px; }
+
+        /* ===== Nuevo pedido en 3 pasos (retiro, entrega, confirmar) ===== */
+        .pasos-crear { display:flex; gap:6px; margin-bottom:14px; }
+        .paso-crear-ind { flex:1; text-align:center; padding:8px 4px; font-size:12px; font-weight:700; border-radius:var(--radius-pill); background:var(--color-bg-elevated-2); border:1px solid var(--color-border); color:var(--text-muted); }
+        .paso-crear-ind.activo { background:var(--color-primary-soft); border-color:var(--color-primary); color:#93c5fd; }
+        .paso-crear-ind.hecho { color:#86efac; border-color:var(--color-success); }
+        .paso-nav { display:flex; gap:8px; margin-top:12px; }
+        .paso-nav button { margin:0; width:auto; flex:1; }
+        .paso-nav .btn-atras { flex:0 0 36%; background:var(--color-bg-elevated-2); border:1px solid var(--color-border-strong); color:var(--text-secondary); box-shadow:none; }
+        .resumen-pedido { background:var(--color-bg-elevated-2); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:10px 12px; margin-bottom:12px; font-size:13px; color:var(--text-secondary); line-height:1.5; }
+        .resumen-pedido div { margin-bottom:4px; word-break:break-word; }
+        .resumen-pedido strong { color:var(--text-primary); }
         .ruta-puntos { display:flex; flex-direction:column; gap:10px; margin-bottom:12px; }
         .ruta-punto { padding:10px 12px; border-radius:var(--radius-md); background:var(--color-bg-elevated-2); border:1px solid var(--color-border); }
         .ruta-punto.activo { border-color:var(--color-primary); background:var(--color-primary-soft); }
@@ -282,6 +294,14 @@
                 <!-- CREAR PEDIDO -->
                 <div id="seccionCrear" class="hidden">
                     <div class="card">
+                        <div class="pasos-crear" id="pasosCrear">
+                            <div class="paso-crear-ind activo" data-paso="1">1 · Retiro</div>
+                            <div class="paso-crear-ind" data-paso="2">2 · Entrega</div>
+                            <div class="paso-crear-ind" data-paso="3">3 · Confirmar</div>
+                        </div>
+
+                        <!-- PASO 1: tipo de servicio y punto de retiro -->
+                        <div id="pasoCrear1">
                         <div class="form-group">
                             <label class="label">Tipo de Servicio</label>
                             <select id="tipoServicio" onchange="actualizarFormularioServicio()">
@@ -334,9 +354,18 @@
                             </div>
                         </div>
 
+                        <div id="slotTelefonoPaso1"></div>
+                        <div id="slotMapaPaso1"></div>
+                        <div class="paso-nav">
+                            <button type="button" onclick="siguientePasoCrear(1)">Siguiente →</button>
+                        </div>
+                        </div><!-- fin paso 1 -->
+
+                        <!-- PASO 2: punto de entrega -->
+                        <div id="pasoCrear2" class="hidden">
                         <!-- PUNTO DE ENTREGA: mismo patrón que el de retiro, solo que
                              invertido (ver PUNTO_FIJO_POR_TIPO en el JS). -->
-                        <div id="bloqueEntrega" style="margin-top: 18px;">
+                        <div id="bloqueEntrega">
                             <div class="instruccion" id="instruccionEntrega"></div>
 
                             <div id="entregaConfirmadoGps" class="punto-confirmado-gps hidden">
@@ -371,23 +400,40 @@
                             </div>
                         </div>
 
-                        <div class="form-group">
-                            <label class="label" id="labelTelefonoContacto" for="telefonoDestinatario">Teléfono de contacto de quien recibe (opcional)</label>
-                            <input id="telefonoDestinatario" type="tel" inputmode="numeric" maxlength="9"
-                                placeholder="Ej.: 984768500">
+                        <!-- El teléfono de contacto se mueve solo al paso 1 o al 2, según
+                             cuál sea el punto que se carga a mano (ver ubicarTelefonoContacto). -->
+                        <div id="slotTelefonoPaso2">
+                            <div class="form-group" id="grupoTelefonoContacto">
+                                <label class="label" id="labelTelefonoContacto" for="telefonoDestinatario">Teléfono de contacto de quien recibe (opcional)</label>
+                                <input id="telefonoDestinatario" type="tel" inputmode="numeric" maxlength="9"
+                                    placeholder="Ej.: 984768500">
+                            </div>
                         </div>
+                        <div id="slotMapaPaso2"></div>
+                        <div class="paso-nav">
+                            <button type="button" class="btn-atras" onclick="irAPasoCrear(1)">← Atrás</button>
+                            <button type="button" onclick="siguientePasoCrear(2)">Siguiente →</button>
+                        </div>
+                        </div><!-- fin paso 2 -->
 
-                        <!-- El mapa queda oculto: solo se muestra si tocás "Cambiar" o
-                             "marcar en el mapa" para ese punto puntual, o cuando ya
-                             están los dos puntos listos y hay que ver el recorrido. -->
-                        <div id="envoltorioMapaCrear" class="hidden">
-                            <div class="instruccion" id="instruccionMapa"></div>
-                            <div id="mapaCrear"></div>
+                        <!-- PASO 3: revisar el recorrido, ver la tarifa y confirmar -->
+                        <div id="pasoCrear3" class="hidden">
+                        <div class="resumen-pedido" id="resumenPedidoCrear"></div>
+
+                        <!-- El mapa queda oculto en los pasos 1 y 2: solo se muestra si tocás
+                             "marcar en el mapa" para ese punto puntual. En el paso 3 se ve
+                             siempre, con el retiro y la entrega. Se mueve solo al paso actual
+                             (ver mostrarMapaCrear). -->
+                        <div id="slotMapaPaso3">
+                            <div id="envoltorioMapaCrear" class="hidden">
+                                <div class="instruccion" id="instruccionMapa"></div>
+                                <div id="mapaCrear"></div>
+                            </div>
                         </div>
 
                         <div class="acciones-puntos">
-                            <button type="button" class="btn-editar-punto" onclick="editarPunto('retiro')">Editar retiro</button>
-                            <button type="button" class="btn-editar-punto" onclick="editarPunto('entrega')">Editar entrega</button>
+                            <button type="button" class="btn-editar-punto" onclick="irAPasoCrear(1)">Editar retiro</button>
+                            <button type="button" class="btn-editar-punto" onclick="irAPasoCrear(2)">Editar entrega</button>
                             <button type="button" class="btn-limpiar-puntos" onclick="limpiarPuntos()">Limpiar</button>
                         </div>
 
@@ -442,6 +488,7 @@
                         </div>
 
                         <button onclick="crearPedidoConTarifa()">Confirmar Pedido</button>
+                        </div><!-- fin paso 3 -->
                     </div>
                 </div>
 
@@ -670,6 +717,7 @@
         let notificacionesVistas = [];
         let mapa = null;
         let mapaCrear = null;
+        let pasoCrearActual = 1; // paso del formulario de nuevo pedido (1 retiro, 2 entrega, 3 confirmar)
         let marcadorRepartidor = null;
         let pedidoActivoChat = null;
         let pedidoActivoMapa = null;
@@ -1431,6 +1479,7 @@ async function crearPedidoConTarifaInterno() {
             document.getElementById('envoltorioMapaCrear').classList.add('hidden');
             document.getElementById('usarUbicacionRetiro').checked = true;
             document.getElementById('usarUbicacionEntrega').checked = true;
+            irAPasoCrear(1, false);
 
             // Volver a la lista sin depender del evento del botón.
             document.getElementById('seccionChat').classList.add('hidden');
@@ -2805,6 +2854,7 @@ async function crearPedidoConTarifaInterno() {
                 setTimeout(() => {
                     inicializarMapaCrear();
                     aplicarConfiguracionTipoServicio();
+                    irAPasoCrear(pasoCrearActual, false);
                 }, 100);
             } else if (seccion === 'repartidores') {
                 document.getElementById('seccionRepartidores').classList.remove('hidden');
@@ -4267,6 +4317,7 @@ async function cargarHistorial() {
             actualizarBloquePunto('retiro');
             actualizarBloquePunto('entrega');
             document.getElementById('labelTelefonoContacto').textContent = labelTelefonoDe(puntoVariableActual());
+            ubicarTelefonoContacto();
         }
 
         // Muestra/oculta el checkbox de ubicación y el formulario a completar
@@ -4333,8 +4384,114 @@ async function cargarHistorial() {
         // tamaño de un mapa que estuvo con display:none.
         function mostrarMapaCrear() {
             if (!mapaCrear) inicializarMapaCrear();
-            document.getElementById('envoltorioMapaCrear').classList.remove('hidden');
+            // El mapa es uno solo: se mueve al paso en el que está el cliente.
+            const envoltorio = document.getElementById('envoltorioMapaCrear');
+            const lugar = document.getElementById('slotMapaPaso' + pasoCrearActual);
+            if (lugar && envoltorio.parentNode !== lugar) lugar.appendChild(envoltorio);
+            envoltorio.classList.remove('hidden');
             setTimeout(() => mapaCrear.invalidateSize(), 50);
+        }
+
+        // ---- Nuevo pedido en 3 pasos ----
+
+        // Va a un paso (1 retiro, 2 entrega, 3 confirmar). Los datos cargados no
+        // se pierden al ir y venir: los puntos y los campos siguen en su lugar.
+        function irAPasoCrear(n, desplazar = true) {
+            pasoCrearActual = n;
+            modoEdicionPunto = null;
+            for (let i = 1; i <= 3; i++) {
+                document.getElementById('pasoCrear' + i).classList.toggle('hidden', i !== n);
+                const indicador = document.querySelector('.paso-crear-ind[data-paso="' + i + '"]');
+                if (indicador) {
+                    indicador.classList.toggle('activo', i === n);
+                    indicador.classList.toggle('hecho', i < n);
+                }
+            }
+
+            if (n === 3) {
+                llenarResumenPedidoCrear();
+                mostrarMapaCrear();
+                actualizarInstruccionMapa();
+                setTimeout(() => {
+                    if (mapaCrear && puntoRetiro && puntoEntrega) {
+                        mapaCrear.invalidateSize();
+                        mapaCrear.fitBounds(
+                            [[puntoRetiro.lat, puntoRetiro.lng], [puntoEntrega.lat, puntoEntrega.lng]],
+                            { padding: [40, 40], maxZoom: 17 }
+                        );
+                    }
+                }, 120);
+                calcularTarifa();
+            } else {
+                document.getElementById('envoltorioMapaCrear').classList.add('hidden');
+                actualizarInstruccionMapa();
+            }
+
+            if (desplazar) document.getElementById('seccionCrear').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Revisa lo que hace falta en el paso que se está dejando y avanza.
+        function siguientePasoCrear(desde) {
+            if (desde === 1) {
+                if (tipoServicioActual() === 'encargo' && !(parseInt(document.getElementById('montoPedido').value) > 0)) {
+                    alert('Ingresa el monto de la compra');
+                    return;
+                }
+                if (!validarPuntoDelPaso('retiro')) return;
+                irAPasoCrear(2);
+            } else if (desde === 2) {
+                if (!validarPuntoDelPaso('entrega')) return;
+                irAPasoCrear(3);
+            }
+        }
+
+        function validarPuntoDelPaso(rol) {
+            const esRetiro = rol === 'retiro';
+            const punto = esRetiro ? puntoRetiro : puntoEntrega;
+            const referencia = document.getElementById(esRetiro ? 'referenciaRetiro' : 'referenciaEntrega').value.trim();
+
+            if (!punto) {
+                const esperandoGps = puntoFijoActual() === rol &&
+                    document.getElementById(esRetiro ? 'usarUbicacionRetiro' : 'usarUbicacionEntrega').checked;
+                alert(esperandoGps
+                    ? 'Todavía estamos obteniendo tu ubicación. Esperá unos segundos y probá de nuevo.'
+                    : 'Marcá el punto de ' + (esRetiro ? 'retiro' : 'entrega') + ': buscá la dirección, pegá un link o marcalo en el mapa.');
+                return false;
+            }
+            if (!referencia) {
+                alert('Completá este dato: ' + labelReferenciaDe(rol).replace(/[¿?]/g, ''));
+                return false;
+            }
+            return true;
+        }
+
+        // Resumen que se ve arriba del mapa en el paso 3.
+        function llenarResumenPedidoCrear() {
+            const caja = document.getElementById('resumenPedidoCrear');
+            caja.textContent = '';
+            const filas = [
+                ['🔴 Retiro', document.getElementById('referenciaRetiro').value.trim()],
+                ['🟢 Entrega', document.getElementById('referenciaEntrega').value.trim()]
+            ];
+            const telefono = document.getElementById('telefonoDestinatario').value.trim();
+            if (telefono) filas.push(['📞 Teléfono', telefono]);
+            filas.forEach(([titulo, valor]) => {
+                const fila = document.createElement('div');
+                const negrita = document.createElement('strong');
+                negrita.textContent = titulo + ': ';
+                fila.appendChild(negrita);
+                fila.appendChild(document.createTextNode(valor));
+                caja.appendChild(fila);
+            });
+        }
+
+        // El teléfono de contacto va en el paso del punto que se carga a mano
+        // (el de la otra persona): la entrega en Delivery, el retiro en
+        // Retiro y Compra por encargo.
+        function ubicarTelefonoContacto() {
+            const grupo = document.getElementById('grupoTelefonoContacto');
+            const lugar = document.getElementById(puntoVariableActual() === 'retiro' ? 'slotTelefonoPaso1' : 'slotTelefonoPaso2');
+            if (grupo && lugar && grupo.parentNode !== lugar) lugar.appendChild(grupo);
         }
 
         function editarPunto(tipo) {
@@ -4416,6 +4573,7 @@ async function cargarHistorial() {
             document.getElementById('usarUbicacionEntrega').checked = true;
             actualizarInstruccionMapa();
             aplicarConfiguracionTipoServicio();
+            irAPasoCrear(1, pasoCrearActual !== 1);
         }
 
         function inicializarMapaCrear() {
@@ -4435,7 +4593,7 @@ async function cargarHistorial() {
                 const tipo = modoEdicionPunto || (!puntoRetiro ? 'retiro' : (!puntoEntrega ? 'entrega' : null));
 
                 if (!tipo) {
-                    alert('Usa Editar retiro, Editar entrega o Limpiar para modificar los puntos.');
+                    alert('Para cambiar un punto, tocá Editar retiro o Editar entrega (o Limpiar para empezar de nuevo).');
                     return;
                 }
 
