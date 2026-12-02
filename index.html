@@ -48,6 +48,10 @@
         .resumen-pedido { background:var(--color-bg-elevated-2); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:10px 12px; margin-bottom:12px; font-size:13px; color:var(--text-secondary); line-height:1.5; }
         .resumen-pedido div { margin-bottom:4px; word-break:break-word; }
         .resumen-pedido strong { color:var(--text-primary); }
+
+        /* ===== Cartel de la promo para clientes nuevos ===== */
+        .banner-promo { margin-bottom:12px; padding:12px 14px; border-radius:var(--radius-md); background:linear-gradient(135deg, rgba(249,115,22,.22), rgba(251,191,36,.16)); border:1px solid rgba(249,115,22,.55); color:var(--text-primary); font-size:14px; line-height:1.5; }
+        .banner-promo strong { color:#fdba74; }
         .ruta-puntos { display:flex; flex-direction:column; gap:10px; margin-bottom:12px; }
         .ruta-punto { padding:10px 12px; border-radius:var(--radius-md); background:var(--color-bg-elevated-2); border:1px solid var(--color-border); }
         .ruta-punto.activo { border-color:var(--color-primary); background:var(--color-primary-soft); }
@@ -288,12 +292,14 @@
 
                 <!-- PEDIDOS -->
                 <div id="seccionPedidos">
+                    <div class="banner-promo hidden"></div>
                     <div id="listaPedidos"></div>
                 </div>
 
                 <!-- CREAR PEDIDO -->
                 <div id="seccionCrear" class="hidden">
                     <div class="card">
+                        <div class="banner-promo hidden"></div>
                         <div class="pasos-crear" id="pasosCrear">
                             <div class="paso-crear-ind activo" data-paso="1">1 · Retiro</div>
                             <div class="paso-crear-ind" data-paso="2">2 · Entrega</div>
@@ -469,6 +475,11 @@
         <div class="desglose-row hidden" id="filaComision">
             <span id="labelComisionEncargo">Comisión por encargo:</span>
             <span id="desgloseComision" style="color: #fbbf24;">0</span>
+        </div>
+
+        <div class="desglose-row hidden" id="filaPromo">
+            <span id="labelPromo">🎁 Promo:</span>
+            <span id="desglosePromo" style="color: #4ade80; font-weight: 700;">0</span>
         </div>
 
         <div class="desglose-total">
@@ -717,6 +728,60 @@
         let notificacionesVistas = [];
         let mapa = null;
         let mapaCrear = null;
+        // Promo de clientes nuevos (ver estadoPromoCliente en routes/pedidos.js): el
+        // servidor decide quién tiene descuento y cuánto; acá solo se muestra.
+        let promoCliente = null;
+        let promoClienteConsultadaEn = 0;
+
+        function promoDisponible() {
+            return !!(promoCliente && promoCliente.activa && Number(promoCliente.restantes) > 0);
+        }
+
+        // 'AAAA-MM-DD' -> 'sábado 05/12' (se arma a mediodía para evitar saltos de huso horario).
+        function textoFechaPromo(fecha) {
+            const partes = String(fecha || '').split('-').map(Number);
+            if (partes.length !== 3 || partes.some(isNaN)) return '';
+            const d = new Date(partes[0], partes[1] - 1, partes[2], 12);
+            const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+            return `${dias[d.getDay()]} ${String(partes[2]).padStart(2, '0')}/${String(partes[1]).padStart(2, '0')}`;
+        }
+
+        function renderizarBannerPromo() {
+            document.querySelectorAll('.banner-promo').forEach(cartel => {
+                if (!promoDisponible()) {
+                    cartel.classList.add('hidden');
+                    cartel.textContent = '';
+                    return;
+                }
+                const porcentaje = Number(promoCliente.porcentaje) || 50;
+                const restantes = Number(promoCliente.restantes);
+                const cuantos = restantes >= 2 ? 'tus 2 primeros servicios' : 'tu próximo servicio (te queda 1)';
+                const hasta = textoFechaPromo(promoCliente.hasta);
+                cartel.innerHTML = `🎁 <strong>¡Promo de bienvenida!</strong> ${porcentaje}% de descuento en ${cuantos}.` +
+                    (hasta ? ` Válida hasta el ${hasta}.` : '');
+                cartel.classList.remove('hidden');
+            });
+        }
+
+        async function cargarPromoCliente() {
+            if (usuarioRol !== 'cliente' || esRepartidor || !usuarioId) {
+                promoCliente = null;
+                renderizarBannerPromo();
+                return;
+            }
+            if (Date.now() - promoClienteConsultadaEn < 15000) return;
+            promoClienteConsultadaEn = Date.now();
+            try {
+                const res = await fetch(`${API_URL}/pedidos/promo?cliente_id=${encodeURIComponent(usuarioId)}`, { signal: AbortSignal.timeout(15000) });
+                promoCliente = res.ok ? await res.json() : null;
+            } catch (error) {
+                promoCliente = null;
+            }
+            renderizarBannerPromo();
+            // Si el cliente ya está mirando el paso 3, que el precio se actualice.
+            if (pasoCrearActual === 3) calcularTarifa();
+        }
+
         let pasoCrearActual = 1; // paso del formulario de nuevo pedido (1 retiro, 2 entrega, 3 confirmar)
         let marcadorRepartidor = null;
         let pedidoActivoChat = null;
@@ -1317,7 +1382,11 @@ async function calcularTarifa() {
     // ahora, ver PORCENTAJE_COMISION_ENCARGO más arriba).
     const esEncargo = tipoServicio === 'encargo';
     const comisionEncargo = esEncargo ? Math.round(montoCompra * PORCENTAJE_COMISION_ENCARGO) : 0;
-    const totalCobro = tarifaMotoflow + (esEncargo ? montoCompra + comisionEncargo : 0); // la tarifa ya incluye el recargo
+    const totalSinPromo = tarifaMotoflow + (esEncargo ? montoCompra + comisionEncargo : 0); // la tarifa ya incluye el recargo
+    // Promo de clientes nuevos: descuento sobre el servicio (nunca sobre el monto de la compra).
+    const porcentajePromo = promoDisponible() ? (Number(promoCliente.porcentaje) || 50) : 0;
+    const descuentoPromo = porcentajePromo ? Math.round(tarifaMotoflow * porcentajePromo / 100) : 0;
+    const totalCobro = totalSinPromo - descuentoPromo;
 
     document.getElementById('distanciaKm').textContent = distanciaKm;
     document.getElementById('desgloseTarifaBase').textContent = (desgloseViaje.tarifaBase + recargoCentro).toLocaleString('es-PY');
@@ -1329,6 +1398,12 @@ async function calcularTarifa() {
         `Comisión por encargo (${Math.round(PORCENTAJE_COMISION_ENCARGO * 100)}%):`;
     document.getElementById('desgloseComision').textContent = comisionEncargo.toLocaleString('es-PY');
     document.getElementById('desgloseTotal').textContent = totalCobro.toLocaleString('es-PY');
+
+    // Con promo: la tarifa normal se ve tachada y aparece la fila del descuento.
+    document.getElementById('desgloseTarifaMoto').style.textDecoration = descuentoPromo > 0 ? 'line-through' : 'none';
+    document.getElementById('filaPromo').classList.toggle('hidden', descuentoPromo <= 0);
+    document.getElementById('labelPromo').textContent = `🎁 Promo de bienvenida (${porcentajePromo}%):`;
+    document.getElementById('desglosePromo').textContent = `-${descuentoPromo.toLocaleString('es-PY')}`;
 
     document.getElementById('filaMontoCompra').classList.toggle('hidden', !esEncargo);
     document.getElementById('filaComision').classList.toggle('hidden', comisionEncargo <= 0);
@@ -1455,7 +1530,11 @@ async function crearPedidoConTarifaInterno() {
             // desactualizado si el servidor suma algún recargo (como el del
             // centro) que la vista previa no haya calculado igual.
             const totalReal = Number.isFinite(data.monto_total) ? data.monto_total : totalCobro;
-            alert(`Pedido creado. Total a pagar: ${totalReal.toLocaleString('es-PY')} Gs.${mensajeAsignacion}`);
+            const textoPromo = Number(data.descuento_promo) > 0
+                ? ` (con tu promo de bienvenida: -${Number(data.descuento_promo).toLocaleString('es-PY')} Gs.)`
+                : '';
+            alert(`Pedido creado. Total a pagar: ${totalReal.toLocaleString('es-PY')} Gs.${textoPromo}${mensajeAsignacion}`);
+            promoClienteConsultadaEn = 0; // que el cartel se actualice (quedan menos servicios con descuento)
 
             puntoRetiro = null;
             puntoEntrega = null;
@@ -1972,6 +2051,7 @@ async function crearPedidoConTarifaInterno() {
         }
 
         async function cargarPedidos() {
+            cargarPromoCliente();
             try {
                 const res = await fetch(`${API_URL}/pedidos`);
                 const data = await res.json();
@@ -1995,7 +2075,7 @@ async function crearPedidoConTarifaInterno() {
                                     📍 ENTREGA
                                 </div>
                                 <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                                    <div style="color: #4caf50; font-weight: bold;">Total: Gs. ${Number(p.monto || 0).toLocaleString('es-PY')}</div>
+                                    <div style="color: #4caf50; font-weight: bold;">Total: Gs. ${Number(p.monto || 0).toLocaleString('es-PY')}${Number(p.descuento_promo) > 0 ? ` <span style="font-size:12px; color:#fdba74;">🎁 promo -${Number(p.descuento_promo).toLocaleString('es-PY')}</span>` : ''}</div>
                                     <div style="color: #2563eb; font-size: 12px;">${p.tipo}</div>
                                 </div>
                                 ${p.pago_servicio_retiro ? `<div style="font-size:12px; color:#fbbf24; margin-bottom:8px;">🧾 Le pagás la tarifa de servicio al repartidor al retirar.</div>` : ''}
@@ -2855,6 +2935,7 @@ async function crearPedidoConTarifaInterno() {
                     inicializarMapaCrear();
                     aplicarConfiguracionTipoServicio();
                     irAPasoCrear(pasoCrearActual, false);
+                    cargarPromoCliente();
                 }, 100);
             } else if (seccion === 'repartidores') {
                 document.getElementById('seccionRepartidores').classList.remove('hidden');
@@ -3587,7 +3668,10 @@ async function crearPedidoConTarifaInterno() {
                     // el repartidor al retirar, hay que cobrárselo A ÉL antes de irse
                     // (no a quien recibe el pedido) y descontarlo de lo que se cobra
                     // al entregar.
-                    const montoServicio = tarifaServicio + Number(pedido.recargo_centro || 0) + Number(pedido.comision_encargo || 0);
+                    // Con la promo de clientes nuevos, el cliente paga menos (la tarifa
+                    // guardada es la completa y JMMotocourier cubre la diferencia).
+                    const descuentoPromo = Number(pedido.descuento_promo || 0);
+                    const montoServicio = tarifaServicio + Number(pedido.recargo_centro || 0) + Number(pedido.comision_encargo || 0) - descuentoPromo;
                     const requierePagoServicio = pedido.pago_servicio_retiro && pedido.estado === 'en_retiro';
 
                     const montoACobrarEntrega = pedido.pago_servicio_retiro
@@ -3685,6 +3769,7 @@ async function crearPedidoConTarifaInterno() {
                                 <span class="ruta-dato">🧭 ${distanciaHastaRetiro === null ? 'Activá el GPS' : `${distanciaHastaRetiro} km al retiro`}</span>
                                 <span class="ruta-dato">💳 ${textoFormaPago}</span>
                                 <span class="ruta-dato">🛵 Tarifa: ${tarifaServicio ? `Gs. ${tarifaServicio.toLocaleString('es-PY')}` : 'N/D'}</span>
+                                ${descuentoPromo > 0 ? `<span class="ruta-dato">🎁 Promo: el cliente paga Gs. ${descuentoPromo.toLocaleString('es-PY')} menos (te lo cubre JMMotocourier)</span>` : ''}
                             </div>
 
                             <div class="ruta-cobro">
