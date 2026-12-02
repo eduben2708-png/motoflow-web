@@ -113,7 +113,7 @@
         <!-- LOGIN SCREEN -->
         <div id="loginScreen" class="login-screen">
             <img src="icons/logo.png?v=3" alt="JM Motocourier" class="logo-img">
-            <div class="horario-servicio">🕐 Servicio activo de 07:30 a 17:30 hs</div>
+            <div class="horario-servicio">🕐 Lunes a sábado, de 07:30 a 17:30 hs</div>
             <div class="card">
                 <div id="paso1">
                     <div class="form-group">
@@ -300,6 +300,7 @@
                 <div id="seccionCrear" class="hidden">
                     <div class="card">
                         <div class="banner-promo hidden"></div>
+                        <div class="horario-servicio" style="margin-bottom:12px;">🕐 Recibimos pedidos de lunes a sábado, de 07:30 a 17:30 hs</div>
                         <div class="pasos-crear" id="pasosCrear">
                             <div class="paso-crear-ind activo" data-paso="1">1 · Retiro</div>
                             <div class="paso-crear-ind" data-paso="2">2 · Entrega</div>
@@ -1245,11 +1246,13 @@ function calcularRecargoCentro(lat, lng) {
         : 0;
 }
 
-// Horario de atención (07:30 a 17:30, hora de Paraguay). Esto es solo para
+// Horario de atención (lunes a sábado, 07:30 a 17:30, hora de Paraguay). Esto es solo para
 // avisarle al cliente al toque, sin esperar la respuesta del servidor: el
 // servidor vuelve a validar esto mismo al crear el pedido, así que aunque
 // el reloj del celular esté mal puesto, el pedido igual queda bloqueado.
 function dentroDelHorarioDeServicio() {
+    const diaParaguay = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Asuncion', weekday: 'short' }).format(new Date());
+    if (diaParaguay === 'Sun') return false;
     const horaParaguay = new Intl.DateTimeFormat('en-US', {
         timeZone: 'America/Asuncion',
         hour: '2-digit',
