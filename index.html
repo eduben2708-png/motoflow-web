@@ -87,7 +87,7 @@
     <div class="bg-decor" aria-hidden="true"></div>
     <div class="container">
         <!-- MODAL: ¿Cómo usar? (videos tutoriales) -->
-        <!-- MODAL: foto de perfil del repartidor (se pide cada 8 días) -->
+        <!-- MODAL: foto de perfil del repartidor (se pide cada 30 días) -->
         <div id="modalFotoPerfil" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:1001; display:flex; align-items:center; justify-content:center; padding:16px;">
             <div class="card" style="max-width:360px; width:100%; margin:0; text-align:center;">
                 <h3 style="margin-bottom:8px;">📷 Actualizá tu foto</h3>
@@ -562,7 +562,7 @@
                         ⚠️ Estás desconectado: no recibís pedidos nuevos. Tocá "Activar GPS".
                     </div>
                     <div id="avisoFotoVencida" class="hidden" style="margin-bottom:10px; padding:12px; background:rgba(251,191,36,.12); border:1px solid #fbbf24; border-radius:var(--radius-md); color:#fde68a; font-size:14px;">
-                        📷 Hace más de 8 días que no actualizás tu foto de perfil. Los clientes la usan para reconocerte.
+                        📷 Hace más de 30 días que no actualizás tu foto de perfil. Los clientes la usan para reconocerte.
                         <button onclick="abrirModalFotoPerfil()" style="margin:8px 0 0; padding:10px; font-size:14px;">📷 Sacarme la foto ahora</button>
                     </div>
                     <div style="font-size:12px; color:var(--text-muted); margin:0 0 10px;">📱 Dejá la pantalla encendida y el celular cargando para no perder pedidos.</div>
@@ -1873,7 +1873,7 @@ async function crearPedidoConTarifaInterno() {
             abrirChatPendienteSiHay();
         }
 
-        // Foto de perfil cada 8 días: al abrir la app, si la última foto es vieja, se le
+        // Foto de perfil cada 30 días: al abrir la app, si la última foto es vieja, se le
         // recuerda al repartidor (una vez por sesión) y queda un aviso fijo en Mi Ruta.
         let fotoPerfilNueva = null;
         let recordatorioFotoMostrado = false;
