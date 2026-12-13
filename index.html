@@ -65,6 +65,10 @@
         .encabezado-crear-titulo { font-size:15.5px; font-weight:800; letter-spacing:-.01em; color:var(--text-primary); line-height:1.25; }
         .encabezado-crear-sub { font-size:12.5px; color:var(--text-secondary); margin-top:2px; }
         @media (max-width:340px){ .encabezado-crear-titulo { font-size:13.5px; } }
+        /* Aviso de horario del nuevo pedido: discreto dentro del horario, bien visible cuando estamos cerrados */
+        .horario-servicio.horario-suave { width:auto; justify-content:flex-start; margin:0 0 10px; padding:0; background:none; border:0; border-radius:0; font-size:12px; font-weight:500; color:var(--text-muted); }
+        .horario-servicio.horario-cerrado { width:auto; align-items:flex-start; justify-content:flex-start; margin:0 0 12px; padding:10px 12px; background:var(--color-danger-soft); border:1px solid rgba(239, 68, 68, 0.45); border-radius:var(--radius-md); color:#fca5a5; font-size:13px; font-weight:500; line-height:1.4; text-align:left; }
+        .horario-servicio.horario-cerrado b { display:block; font-weight:700; color:#fecaca; }
         .paso-nav { display:flex; gap:8px; margin-top:12px; }
         .paso-nav button { margin:0; width:auto; flex:1; }
         .paso-nav .btn-atras { flex:0 0 36%; background:var(--color-bg-elevated-2); border:1px solid var(--color-border-strong); color:var(--text-secondary); box-shadow:none; }
@@ -336,7 +340,7 @@
                             <div class="encabezado-crear-sub">Contanos qué necesitás.</div>
                         </div>
                         <div class="banner-promo hidden"></div>
-                        <div class="horario-servicio" id="horarioCrear" style="margin-bottom:12px;">🕐 Recibimos pedidos de lunes a sábado, de 07:30 a 17:30 hs</div>
+                        <div class="horario-servicio horario-suave" id="horarioCrear">🕐 Lunes a sábado, de 07:30 a 17:30 hs</div>
 
                         <!-- PASO 1: tipo de servicio y punto de retiro -->
                         <div id="pasoCrear1">
@@ -1295,6 +1299,36 @@ function dentroDelHorarioDeServicio() {
     const minuto = Number(horaParaguay.find(p => p.type === 'minute').value);
     const minutosActuales = hora * 60 + minuto;
     return minutosActuales >= (7 * 60 + 30) && minutosActuales < (17 * 60 + 30);
+}
+
+// Estado del horario para el aviso del nuevo pedido (hora de Paraguay).
+// Devuelve si estamos abiertos y, si no, un mensaje claro de cuándo volvemos.
+function estadoHorarioServicio() {
+    const ahora = new Date();
+    const dia = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Asuncion', weekday: 'short' }).format(ahora);
+    const partes = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Asuncion', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ahora);
+    const minutos = Number(partes.find(p => p.type === 'hour').value) * 60 + Number(partes.find(p => p.type === 'minute').value);
+    if (dia === 'Sun') return { abierto: false, mensaje: 'Hoy es domingo y no recibimos pedidos. Volvemos el lunes a las 07:30 hs.' };
+    if (minutos < 7 * 60 + 30) return { abierto: false, mensaje: 'Todavía no abrimos. Recibimos pedidos desde las 07:30 hs.' };
+    if (minutos >= 17 * 60 + 30) {
+        return { abierto: false, mensaje: dia === 'Sat' ? 'Ya cerramos por hoy. Volvemos el lunes a las 07:30 hs.' : 'Ya cerramos por hoy. Volvemos mañana a las 07:30 hs.' };
+    }
+    return { abierto: true, mensaje: '' };
+}
+
+// Dentro del horario: una línea discreta. Fuera del horario: aviso bien visible.
+function actualizarAvisoHorarioCrear() {
+    const aviso = document.getElementById('horarioCrear');
+    if (!aviso) return;
+    const estado = estadoHorarioServicio();
+    aviso.classList.remove('horario-suave', 'horario-cerrado');
+    if (estado.abierto) {
+        aviso.classList.add('horario-suave');
+        aviso.textContent = '🕐 Lunes a sábado, de 07:30 a 17:30 hs';
+    } else {
+        aviso.classList.add('horario-cerrado');
+        aviso.innerHTML = '<span>⛔</span><span><b>' + estado.mensaje + '</b>Recibimos pedidos de lunes a sábado, de 07:30 a 17:30 hs. Por ahora no se pueden confirmar pedidos.</span>';
+    }
 }
 
 // Pruebas automáticas: ver resultados en F12 > Console
@@ -4530,6 +4564,7 @@ async function cargarHistorial() {
             const encabezadoCrear = document.querySelector('.encabezado-crear');
             if (encabezadoCrear) encabezadoCrear.classList.toggle('hidden', n !== 1);
             // El aviso de horario también va solo en el primer paso.
+            actualizarAvisoHorarioCrear();
             const horarioCrear = document.getElementById('horarioCrear');
             if (horarioCrear) horarioCrear.classList.toggle('hidden', n !== 1);
             const progresoTexto = document.getElementById('progresoTexto');
