@@ -37,11 +37,34 @@
 
         .ruta-card { padding:14px; }
 
+        /* ===== Barra superior compacta: marca y botones arriba, saludo y versículo debajo ===== */
+        .header { flex-wrap:wrap; align-items:center; row-gap:2px; padding:10px 14px; min-height:0; }
+        .header .header-info { display:contents; }
+        .header .header-info h2 { order:1; flex:1 1 0; min-width:0; margin:0; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .header > button { order:2; flex:0 0 auto; width:auto; margin-top:0; padding:7px 8px; font-size:13px; }
+        .header > button.btn-logout { margin-right:4px !important; }
+        .header > button.btn-logout:last-child { margin-right:0 !important; }
+        .header .header-info #usuarioTel { order:3; flex:0 0 100%; margin:0; font-size:13px; }
+        .header .header-info #versiculoDia { order:4; flex:0 0 100%; max-width:none; margin:0; font-size:12px; line-height:1.3; }
+        .header .header-info #versiculoDia .cita { font-size:10.5px; margin-top:0; }
+        .versiculo-dia { margin:6px 0 0; font-size:12.5px; line-height:1.35; font-style:italic; color:var(--text-secondary); }
+        .versiculo-dia .cita { display:block; font-style:normal; font-size:11px; color:var(--text-muted); margin-top:2px; }
+        @media (max-width:340px){ .header .header-info h2 { font-size:16px; } }
+        /* En celulares la tarjeta queda alineada con el ancho de la barra superior */
+        @media (max-width:600px){ .content { padding-left:0; padding-right:0; } }
+
         /* ===== Nuevo pedido en 3 pasos (retiro, entrega, confirmar) ===== */
-        .pasos-crear { display:flex; gap:6px; margin-bottom:14px; }
-        .paso-crear-ind { flex:1; text-align:center; padding:8px 4px; font-size:12px; font-weight:700; border-radius:var(--radius-pill); background:var(--color-bg-elevated-2); border:1px solid var(--color-border); color:var(--text-muted); }
-        .paso-crear-ind.activo { background:var(--color-primary-soft); border-color:var(--color-primary); color:#93c5fd; }
-        .paso-crear-ind.hecho { color:#86efac; border-color:var(--color-success); }
+        .progreso-crear { margin:0 0 14px; }
+        .progreso-texto { font-size:12.5px; color:var(--text-secondary); margin-bottom:6px; }
+        .progreso-texto b { color:var(--text-primary); font-weight:700; }
+        .progreso-barra { display:flex; gap:6px; }
+        .paso-crear-ind { flex:1; height:5px; min-width:0; padding:0; border:0; border-radius:99px; background:var(--color-bg-elevated-2); font-size:0; }
+        .paso-crear-ind.activo { background:var(--color-primary); }
+        .paso-crear-ind.hecho { background:var(--color-success); }
+        .encabezado-crear { margin:0 0 12px; text-align:left; }
+        .encabezado-crear-titulo { font-size:15.5px; font-weight:800; letter-spacing:-.01em; color:var(--text-primary); line-height:1.25; }
+        .encabezado-crear-sub { font-size:12.5px; color:var(--text-secondary); margin-top:2px; }
+        @media (max-width:340px){ .encabezado-crear-titulo { font-size:13.5px; } }
         .paso-nav { display:flex; gap:8px; margin-top:12px; }
         .paso-nav button { margin:0; width:auto; flex:1; }
         .paso-nav .btn-atras { flex:0 0 36%; background:var(--color-bg-elevated-2); border:1px solid var(--color-border-strong); color:var(--text-secondary); box-shadow:none; }
@@ -189,6 +212,7 @@
                 <div class="header-info">
                     <h2>JMMotocourier</h2>
                     <p id="usuarioTel">+595 973802026</p>
+                    <p id="versiculoDia" class="versiculo-dia hidden"></p>
                 </div>
                 <button id="btnAyudaHeader" class="btn-logout hidden" style="background:#475569; margin-right:6px;" onclick="abrirAyuda()" aria-label="¿Cómo usar?">❓</button>
                 <button class="btn-logout" style="background:#475569; margin-right:6px;" onclick="abrirModalCambiarPassword()" aria-label="Cambiar contraseña">🔑</button>
@@ -299,13 +323,20 @@
                 <!-- CREAR PEDIDO -->
                 <div id="seccionCrear" class="hidden">
                     <div class="card">
+                        <div class="progreso-crear" id="pasosCrear">
+                            <div class="progreso-texto" id="progresoTexto">Paso 1 de 3 · <b>Retiro</b></div>
+                            <div class="progreso-barra">
+                                <span class="paso-crear-ind activo" data-paso="1"></span>
+                                <span class="paso-crear-ind" data-paso="2"></span>
+                                <span class="paso-crear-ind" data-paso="3"></span>
+                            </div>
+                        </div>
+                        <div class="encabezado-crear">
+                            <div class="encabezado-crear-titulo">¿Qué servicio te realizamos hoy?</div>
+                            <div class="encabezado-crear-sub">Contanos qué necesitás.</div>
+                        </div>
                         <div class="banner-promo hidden"></div>
                         <div class="horario-servicio" style="margin-bottom:12px;">🕐 Recibimos pedidos de lunes a sábado, de 07:30 a 17:30 hs</div>
-                        <div class="pasos-crear" id="pasosCrear">
-                            <div class="paso-crear-ind activo" data-paso="1">1 · Retiro</div>
-                            <div class="paso-crear-ind" data-paso="2">2 · Entrega</div>
-                            <div class="paso-crear-ind" data-paso="3">3 · Confirmar</div>
-                        </div>
 
                         <!-- PASO 1: tipo de servicio y punto de retiro -->
                         <div id="pasoCrear1">
@@ -723,6 +754,7 @@
 
         let usuarioId = null;
         let usuarioTelefono = null;
+        let usuarioNombre = '';
         let enRecuperacionPassword = false;
         let modoRegistroDirecto = false;
         let filtroRepartidor = 'todos';
@@ -865,7 +897,7 @@
 
         function guardarSesion() {
             try {
-                localStorage.setItem(CLAVE_SESION, JSON.stringify({ usuarioId, usuarioTelefono, usuarioRol }));
+                localStorage.setItem(CLAVE_SESION, JSON.stringify({ usuarioId, usuarioTelefono, usuarioNombre, usuarioRol }));
             } catch (error) {
                 console.error('No se pudo guardar la sesión.', error);
             }
@@ -1688,6 +1720,7 @@ async function crearPedidoConTarifaInterno() {
 
                 usuarioId = data.usuario.id;
                 usuarioTelefono = data.usuario.telefono;
+                usuarioNombre = data.usuario.nombre || '';
                 usuarioRol = data.usuario.rol || 'cliente';
                 document.getElementById('passwordLogin').value = '';
                 await mostrarDashboard();
@@ -1745,6 +1778,7 @@ async function crearPedidoConTarifaInterno() {
                 if (data.success) {
                     usuarioId = data.usuario.id;
                     usuarioTelefono = data.usuario.telefono;
+                    usuarioNombre = data.usuario.nombre || '';
                     usuarioRol = data.usuario.rol || 'cliente';
 
                     if (enRecuperacionPassword || data.usuario.requiere_registro) {
@@ -1823,6 +1857,7 @@ async function crearPedidoConTarifaInterno() {
                     if (!res.ok) throw new Error(data.error || 'No se pudo guardar tus datos');
                 }
 
+                usuarioNombre = nombre;
                 modoRegistroDirecto = false;
                 enRecuperacionPassword = false;
                 document.getElementById('registroClienteScreen').classList.add('hidden');
@@ -1858,6 +1893,7 @@ async function crearPedidoConTarifaInterno() {
             }
 
             configurarMenuSegunCuenta();
+            actualizarSaludoCliente();
 
             if (esRepartidor) {
                 mostrarSeccionPorCodigo('miRuta');
@@ -2930,6 +2966,7 @@ async function crearPedidoConTarifaInterno() {
             } else if (seccion === 'pedidos') {
                 document.getElementById('seccionPedidos').classList.remove('hidden');
                 event.target.classList.add('active');
+                actualizarSaludoCliente();
                 cargarPedidos();
             } else if (seccion === 'crear') {
                 document.getElementById('seccionCrear').classList.remove('hidden');
@@ -2963,6 +3000,7 @@ async function crearPedidoConTarifaInterno() {
             } else if (seccion === 'miRuta') {
                 document.getElementById('seccionMiRuta').classList.remove('hidden');
                 event.target.classList.add('active');
+                actualizarSaludoCliente();
                 cargarPanelMiRuta();
                 iniciarSeguimientoGpsRepartidor(true);
                 iniciarActualizacionMiRuta();
@@ -2994,6 +3032,7 @@ async function crearPedidoConTarifaInterno() {
             if (seccion === 'miRuta') {
                 document.getElementById('seccionMiRuta').classList.remove('hidden');
                 boton.classList.add('active');
+                actualizarSaludoCliente();
                 cargarPanelMiRuta();
                 iniciarSeguimientoGpsRepartidor(true);
                 iniciarActualizacionMiRuta();
@@ -4487,6 +4526,11 @@ async function cargarHistorial() {
         function irAPasoCrear(n, desplazar = true) {
             pasoCrearActual = n;
             modoEdicionPunto = null;
+            // El encabezado "¿Qué servicio te realizamos hoy?" solo va en el primer paso.
+            const encabezadoCrear = document.querySelector('.encabezado-crear');
+            if (encabezadoCrear) encabezadoCrear.classList.toggle('hidden', n !== 1);
+            const progresoTexto = document.getElementById('progresoTexto');
+            if (progresoTexto) progresoTexto.innerHTML = 'Paso ' + n + ' de 3 · <b>' + ['Retiro', 'Entrega', 'Confirmar'][n - 1] + '</b>';
             for (let i = 1; i <= 3; i++) {
                 document.getElementById('pasoCrear' + i).classList.toggle('hidden', i !== n);
                 const indicador = document.querySelector('.paso-crear-ind[data-paso="' + i + '"]');
@@ -4515,7 +4559,13 @@ async function cargarHistorial() {
                 actualizarInstruccionMapa();
             }
 
-            if (desplazar) document.getElementById('seccionCrear').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (desplazar) {
+                const seccionCrear = document.getElementById('seccionCrear');
+                const barraSuperior = document.querySelector('#dashboardScreen .header');
+                // La barra superior queda fija arriba: se deja lugar para que no tape el "Paso X de 3".
+                seccionCrear.style.scrollMarginTop = ((barraSuperior ? barraSuperior.offsetHeight : 0) + 8) + 'px';
+                seccionCrear.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
 
         // Revisa lo que hace falta en el paso que se está dejando y avanza.
@@ -4689,6 +4739,85 @@ async function cargarHistorial() {
             });
 
             actualizarInstruccionMapa();
+        }
+
+        // ===== Saludo personalizado y versículo (clientes y repartidores) =====
+        // Versículos cortos de aliento (Reina-Valera). Cambia cada vez que la
+        // persona entra o vuelve a la pestaña Pedidos (cliente) / Mi ruta (repartidor).
+        const VERSICULOS_ALIENTO = [
+            ['Todo lo puedo en Cristo que me fortalece.', 'Filipenses 4:13'],
+            ['Jehová es mi pastor; nada me faltará.', 'Salmo 23:1'],
+            ['Encomienda a Jehová tu camino, y confía en él; y él hará.', 'Salmo 37:5'],
+            ['Esfuérzate y sé valiente; no temas ni desmayes.', 'Josué 1:9'],
+            ['Jehová es mi luz y mi salvación; ¿de quién temeré?', 'Salmo 27:1'],
+            ['Echa sobre Jehová tu carga, y él te sustentará.', 'Salmo 55:22'],
+            ['Bástate mi gracia.', '2 Corintios 12:9'],
+            ['Fíate de Jehová de todo tu corazón.', 'Proverbios 3:5'],
+            ['Regocijaos en el Señor siempre.', 'Filipenses 4:4'],
+            ['Jehová te guardará de todo mal.', 'Salmo 121:7'],
+            ['No temas, porque yo estoy contigo.', 'Isaías 41:10'],
+            ['Dios es nuestro amparo y fortaleza.', 'Salmo 46:1'],
+            ['El gozo de Jehová es vuestra fortaleza.', 'Nehemías 8:10'],
+            ['La bendición de Jehová es la que enriquece.', 'Proverbios 10:22'],
+            ['Todo lo que hagáis, hacedlo de corazón, como para el Señor.', 'Colosenses 3:23'],
+            ['Pídele a Dios sabiduría, y le será dada.', 'Santiago 1:5'],
+            ['Cercano está Jehová a todos los que lo invocan.', 'Salmo 145:18'],
+            ['Nunca se agotan sus misericordias; nuevas son cada mañana.', 'Lamentaciones 3:22-23']
+        ];
+        let ultimoVersiculo = -1;
+
+        function saludoSegunHora() {
+            const hora = Number(new Intl.DateTimeFormat('es-PY', { hour: 'numeric', hour12: false, timeZone: 'America/Asuncion' }).format(new Date())) % 24;
+            if (hora < 12) return 'Buenos días';
+            if (hora < 20) return 'Buenas tardes';
+            return 'Buenas noches';
+        }
+
+        async function obtenerNombreCliente() {
+            if (usuarioNombre) return usuarioNombre;
+            try {
+                if (esRepartidor) {
+                    const yoRepartidor = await obtenerMiRepartidor();
+                    usuarioNombre = (yoRepartidor && yoRepartidor.nombre) || '';
+                    if (usuarioNombre) guardarSesion();
+                    return usuarioNombre;
+                }
+                const res = await fetch(`${API_URL}/auth/clientes`);
+                const lista = await res.json();
+                const yo = Array.isArray(lista) ? lista.find(c => Number(c.id) === Number(usuarioId)) : null;
+                usuarioNombre = (yo && yo.nombre) || '';
+                if (usuarioNombre) guardarSesion();
+            } catch (error) {
+                console.error('No se pudo obtener el nombre del usuario.', error);
+            }
+            return usuarioNombre;
+        }
+
+        async function actualizarSaludoCliente() {
+            const lineaTel = document.getElementById('usuarioTel');
+            const lineaVersiculo = document.getElementById('versiculoDia');
+            if (!lineaTel || !lineaVersiculo) return;
+
+            // El administrador sigue viendo su número de teléfono, sin versículo.
+            // Clientes y repartidores ven un saludo con su nombre y un versículo.
+            if (usuarioRol === 'admin' || (usuarioRol !== 'cliente' && !esRepartidor)) {
+                lineaVersiculo.classList.add('hidden');
+                return;
+            }
+
+            const nombreCompleto = await obtenerNombreCliente();
+            const primerNombre = String(nombreCompleto || '').trim().split(/\s+/)[0];
+            // Si el nombre es el propio teléfono (cuenta sin nombre), se deja solo el saludo.
+            const nombreValido = primerNombre && !/^\d+$/.test(primerNombre) ? primerNombre : '';
+            lineaTel.textContent = `${saludoSegunHora()}${nombreValido ? ', ' + nombreValido : ''} 👋`;
+
+            let indice;
+            do { indice = Math.floor(Math.random() * VERSICULOS_ALIENTO.length); }
+            while (indice === ultimoVersiculo && VERSICULOS_ALIENTO.length > 1);
+            ultimoVersiculo = indice;
+            const [texto, cita] = VERSICULOS_ALIENTO[indice];
+            lineaVersiculo.innerHTML = `“${escaparTextoMapa(texto)}”<span class="cita">${escaparTextoMapa(cita)}</span>`;
+            lineaVersiculo.classList.remove('hidden');
         }
 
         // ---- Mapas (seguimiento del cliente y mapa del administrador) ----
@@ -5205,6 +5334,7 @@ async function cargarHistorial() {
             borrarSesion();
             usuarioId = null;
             usuarioTelefono = null;
+            usuarioNombre = '';
             usuarioRol = 'cliente';
             esRepartidor = false;
             enRecuperacionPassword = false;
@@ -5690,6 +5820,7 @@ async function cargarHistorial() {
     if (sesionGuardadaAlCargar) {
         usuarioId = sesionGuardadaAlCargar.usuarioId;
         usuarioTelefono = sesionGuardadaAlCargar.usuarioTelefono;
+        usuarioNombre = sesionGuardadaAlCargar.usuarioNombre || '';
         usuarioRol = sesionGuardadaAlCargar.usuarioRol || 'cliente';
         mostrarDashboard();
     } else {
