@@ -336,7 +336,7 @@
                             <div class="encabezado-crear-sub">Contanos qué necesitás.</div>
                         </div>
                         <div class="banner-promo hidden"></div>
-                        <div class="horario-servicio" style="margin-bottom:12px;">🕐 Recibimos pedidos de lunes a sábado, de 07:30 a 17:30 hs</div>
+                        <div class="horario-servicio" id="horarioCrear" style="margin-bottom:12px;">🕐 Recibimos pedidos de lunes a sábado, de 07:30 a 17:30 hs</div>
 
                         <!-- PASO 1: tipo de servicio y punto de retiro -->
                         <div id="pasoCrear1">
@@ -4529,6 +4529,9 @@ async function cargarHistorial() {
             // El encabezado "¿Qué servicio te realizamos hoy?" solo va en el primer paso.
             const encabezadoCrear = document.querySelector('.encabezado-crear');
             if (encabezadoCrear) encabezadoCrear.classList.toggle('hidden', n !== 1);
+            // El aviso de horario también va solo en el primer paso.
+            const horarioCrear = document.getElementById('horarioCrear');
+            if (horarioCrear) horarioCrear.classList.toggle('hidden', n !== 1);
             const progresoTexto = document.getElementById('progresoTexto');
             if (progresoTexto) progresoTexto.innerHTML = 'Paso ' + n + ' de 3 · <b>' + ['Retiro', 'Entrega', 'Confirmar'][n - 1] + '</b>';
             for (let i = 1; i <= 3; i++) {
